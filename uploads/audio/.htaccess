@@ -1,0 +1,7 @@
+AddType audio/mpeg .mp3
+<IfModule mod_headers.c>
+    <FilesMatch "\.mp3$">
+        Header set Content-Disposition inline
+        Header set Content-Type audio/mpeg
+    </FilesMatch>
+</IfModule>
