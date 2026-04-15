@@ -1,0 +1,8 @@
+# Allow video streaming with range requests
+<FilesMatch "\.(mp4|webm|mov|avi|mkv|m4v)$">
+    Header set Accept-Ranges bytes
+    Header set Cache-Control "public, max-age=86400"
+</FilesMatch>
+
+# Allow all file types to be served
+Options -Indexes

@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# User-uploaded media (generated at runtime, tidak perlu di-commit)
+uploads/*
+!uploads/.htaccess

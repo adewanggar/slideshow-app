@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Camera, Plus, Edit2, Trash2, ExternalLink, Minimize, Maximize, LogOut, Upload, Loader2, Settings, ChevronRight, Eye, EyeOff, Image as ImageIcon, Film, Video } from 'lucide-react';
+import { Camera, Plus, Edit2, Trash2, ExternalLink, Minimize, Maximize, LogOut, Upload, Loader2, Settings, ChevronRight, Eye, EyeOff, Image as ImageIcon, Film, Video, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ApiService } from '../ApiService';
 import { Photo, Display, AnimationType, ProgressPosition, DisplaySettings } from '../types';
@@ -224,6 +224,34 @@ const AdminPanel = ({
       console.error('Failed to save order', e);
     }
   };
+
+  const rotateItem = async (id: string) => {
+    const photo = photos.find(p => p.id === id);
+    if (!photo) return;
+    const rotations: (0 | 90 | 180 | 270)[] = [0, 90, 180, 270];
+    const currentIdx = rotations.indexOf((photo.rotation ?? 0) as 0 | 90 | 180 | 270);
+    const nextRotation = rotations[(currentIdx + 1) % rotations.length];
+    const updated = { ...photo, rotation: nextRotation };
+    setPhotos(photos.map(p => p.id === id ? updated : p));
+    try {
+      await ApiService.rotatePhoto(id, nextRotation);
+    } catch (e) {
+      console.error('Failed to save rotation', e);
+    }
+  };
+
+  const muteItem = async (id: string) => {
+    const photo = photos.find(p => p.id === id);
+    if (!photo) return;
+    const newMuted = !photo.isMuted;
+    const updated = { ...photo, isMuted: newMuted };
+    setPhotos(photos.map(p => p.id === id ? updated : p));
+    try {
+      await ApiService.mutePhoto(id, newMuted);
+    } catch (e) {
+      console.error('Failed to save mute state', e);
+    }
+  };
   // ------------------------
 
   // ... (rest of methods)
@@ -405,16 +433,20 @@ const AdminPanel = ({
           
            {/* Audio Upload Card */}
            <div className="bg-zinc-900/50 border border-zinc-800 p-6 rounded-2xl">
-            <h2 className="text-lg font-medium mb-4 flex items-center gap-2">
+            <h2 className="text-lg font-medium mb-1 flex items-center gap-2">
               <Settings size={18} className="text-zinc-400" />
-              Background Audio
+              Audio
             </h2>
+            <p className="text-[10px] text-zinc-600 uppercase tracking-widest mb-4">Music &amp; Video Sound</p>
             
             <div className="flex items-center justify-between mb-4">
-               <span className="text-xs text-zinc-400">Enable Audio</span>
+               <div>
+                 <span className="text-xs text-zinc-300">Enable Audio</span>
+                 <p className="text-[10px] text-zinc-600 mt-0.5">Controls background music &amp; video sound</p>
+               </div>
                <button 
                   onClick={toggleDisplayAudio}
-                  className={`w-10 h-5 rounded-full transition-colors relative ${audioEnabled ? 'bg-emerald-500' : 'bg-zinc-700'}`}
+                  className={`w-10 h-5 rounded-full transition-colors relative flex-shrink-0 ${audioEnabled ? 'bg-emerald-500' : 'bg-zinc-700'}`}
                >
                    <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${audioEnabled ? 'left-6' : 'left-1'}`} />
                </button>
@@ -560,13 +592,30 @@ const AdminPanel = ({
                     <div className="w-24 h-16 rounded-lg overflow-hidden bg-black flex-shrink-0 relative">
                       {photo.type === 'video' ? (
                         <>
-                          <video src={photo.url} className="w-full h-full object-cover" muted preload="metadata" />
+                          <video
+                            src={photo.url}
+                            className="w-full h-full object-cover"
+                            style={{ transform: `rotate(${photo.rotation ?? 0}deg)` }}
+                            muted
+                            preload="metadata"
+                          />
                           <div className="absolute inset-0 flex items-center justify-center bg-black/40">
                             <Video size={16} className="text-white" />
                           </div>
                         </>
                       ) : (
-                        <img src={photo.url} className="w-full h-full object-cover" alt="" />
+                        <img
+                          src={photo.url}
+                          className="w-full h-full object-cover transition-transform duration-300"
+                          style={{ transform: `rotate(${photo.rotation ?? 0}deg)` }}
+                          alt=""
+                        />
+                      )}
+                      {/* Rotation badge */}
+                      {(photo.rotation ?? 0) !== 0 && (
+                        <div className="absolute bottom-1 right-1 bg-black/60 text-white text-[8px] px-1 rounded">
+                          {photo.rotation}°
+                        </div>
                       )}
                     </div>
 
@@ -586,6 +635,27 @@ const AdminPanel = ({
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => rotateItem(photo.id)}
+                        className="p-2 text-zinc-500 hover:text-amber-400 hover:bg-amber-400/10 rounded-lg transition-all"
+                        title={`Rotate (${photo.rotation ?? 0}°)`}
+                      >
+                        <RotateCcw size={16} />
+                      </button>
+                      {/* Mute toggle — only for videos */}
+                      {photo.type === 'video' && (
+                        <button
+                          onClick={() => muteItem(photo.id)}
+                          className={`p-2 rounded-lg transition-all ${
+                            photo.isMuted
+                              ? 'text-red-400 bg-red-400/10 hover:bg-red-400/20'
+                              : 'text-zinc-500 hover:text-sky-400 hover:bg-sky-400/10'
+                          }`}
+                          title={photo.isMuted ? 'Unmute video' : 'Mute video'}
+                        >
+                          {photo.isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                        </button>
+                      )}
                       <button
                         onClick={() => toggleStatus(photo.id)}
                         className={`

@@ -135,11 +135,16 @@ const Slideshow = ({
   }, [audioTracks, currentTrackIndex, audioEnabled]);
 
   const handleManualStart = () => {
+      // Start background audio if available
       if (audioRef.current && audioEnabled) {
-          audioRef.current.play().then(() => {
-             setAutoplayBlocked(false);
-          }).catch(e => console.error("Manual start failed", e));
+          audioRef.current.play().catch(e => console.error("Manual start audio failed", e));
       }
+      // Unmute and play the current video if it's a video slide
+      if (videoRef.current && audioEnabled) {
+          videoRef.current.muted = false;
+          videoRef.current.play().catch(e => console.error("Manual start video failed", e));
+      }
+      setAutoplayBlocked(false);
   };
 
   const handleTrackEnded = () => {
@@ -191,6 +196,11 @@ const Slideshow = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [activePhotos.length, onEnterAdmin]);
 
+  // Reset video duration when slide changes — must be before any early returns!
+  useEffect(() => {
+    setVideoDuration(null);
+  }, [index]);
+
   if (activePhotos.length === 0) {
     return (
       <div className="h-screen w-screen bg-black flex flex-col items-center justify-center text-zinc-500 font-light" onClick={onEnterAdmin}>
@@ -218,17 +228,22 @@ const Slideshow = ({
       setVideoDuration(videoRef.current.duration * 1000);
     }
     if (!isPaused && videoRef.current) {
-      videoRef.current.play().catch(() => {});
+      // Respect per-video isMuted setting
+      const isVideoMuted = activePhotos[index]?.isMuted ?? false;
+      videoRef.current.muted = isVideoMuted;
+      videoRef.current.play().catch(() => {
+        // Autoplay with audio blocked — fall back to muted autoplay and show overlay
+        if (!isVideoMuted && videoRef.current) {
+          videoRef.current.muted = true;
+          videoRef.current.play().catch(() => {});
+          setAutoplayBlocked(true);
+        }
+      });
     }
   };
 
-  // When index changes, reset video duration
-  useEffect(() => {
-    setVideoDuration(null);
-  }, [index]);
-
   return (
-    <div className="relative h-screen w-screen bg-black overflow-hidden cursor-none group">
+    <div className={`fixed inset-0 bg-black group ${isFullscreen ? 'cursor-none' : 'cursor-default'}`}>
       <AnimatePresence>
         <motion.div
           key={currentPhoto.id}
@@ -239,27 +254,53 @@ const Slideshow = ({
           transition={{ duration: 1, ease: 'easeInOut' }}
           className="absolute inset-0 w-full h-full"
         >
-          {isCurrentVideo ? (
-            <video
-              ref={videoRef}
-              key={currentPhoto.id + '-video'}
-              src={currentPhoto.url}
-              className="w-full h-full object-cover"
-              autoPlay
-              muted
-              playsInline
-              onEnded={handleVideoEnd}
-              onLoadedMetadata={handleVideoLoaded}
-            />
-          ) : (
-            <img
-              src={currentPhoto.url}
-              alt="Slideshow"
-              className="w-full h-full object-cover"
-            />
-          )}
+          {(() => {
+            const rot = currentPhoto.rotation ?? 0;
+            const needsSwap = rot === 90 || rot === 270;
+
+            // For 90/270: set portrait-sized box then rotate so it fills landscape screen.
+            // Using position:fixed outer div (not overflow-hidden) means the viewport clips
+            // naturally without pre-clipping the layout box before the transform runs.
+            const mediaStyle: React.CSSProperties = needsSwap
+              ? {
+                  position: 'absolute',
+                  width: '100vh',        // After rotate: becomes visual height = 100vh ✓
+                  height: '100vw',       // After rotate: becomes visual width  = 100vw ✓
+                  top: '50%',
+                  left: '50%',
+                  transform: `translate(-50%, -50%) rotate(${rot}deg)`,
+                  objectFit: 'cover',
+                }
+              : {
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  transform: rot === 180 ? 'rotate(180deg)' : undefined,
+                };
+
+            return isCurrentVideo ? (
+              <video
+                ref={videoRef}
+                key={currentPhoto.id + '-video'}
+                src={currentPhoto.url}
+                style={mediaStyle}
+                autoPlay
+                muted={currentPhoto.isMuted ?? false}
+                playsInline
+                onEnded={handleVideoEnd}
+                onLoadedMetadata={handleVideoLoaded}
+              />
+            ) : (
+              <img
+                src={currentPhoto.url}
+                alt="Slideshow"
+                style={mediaStyle}
+              />
+            );
+          })()}
           {/* Subtle overlay for better cinematic look */}
           <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/40" />
+
         </motion.div>
       </AnimatePresence>
 

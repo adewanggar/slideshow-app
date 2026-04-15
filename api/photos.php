@@ -24,9 +24,9 @@ if ($method === 'GET') {
         $photo['order'] = (int)$photo['order'];
         $photo['uploadedAt'] = (int)$photo['uploadedAt'];
         $photo['size'] = (int)$photo['size'];
-        // Map snake_case to camelCase for frontend consistency
+        $photo['rotation'] = (int)($photo['rotation'] ?? 0);
+        $photo['isMuted'] = (bool)($photo['isMuted'] ?? false);
         $photo['displayId'] = $photo['display_id'];
-        // Default type to 'image' for old records that don't have type
         if (empty($photo['type'])) {
             $photo['type'] = 'image';
         }
@@ -72,14 +72,32 @@ elseif ($method === 'POST') {
                 $p = $input['photo'];
                 $displayId = $p['displayId'] ?? 'default';
                 $mediaType = $p['type'] ?? 'image';
-                $stmt = $pdo->prepare("INSERT INTO photos (id, url, isActive, `order`, uploadedAt, size, name, display_id, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$p['id'], $p['url'], $p['isActive'] ? 1 : 0, $p['order'], $p['uploadedAt'], $p['size'], $p['name'], $displayId, $mediaType]);
+                $rotation = (int)($p['rotation'] ?? 0);
+                $isMuted = isset($p['isMuted']) && $p['isMuted'] ? 1 : 0;
+                $stmt = $pdo->prepare("INSERT INTO photos (id, url, isActive, `order`, uploadedAt, size, name, display_id, type, rotation, isMuted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$p['id'], $p['url'], $p['isActive'] ? 1 : 0, $p['order'], $p['uploadedAt'], $p['size'], $p['name'], $displayId, $mediaType, $rotation, $isMuted]);
                 echo json_encode(['success' => true]);
             }
             elseif ($input['action'] === 'update') {
                $p = $input['photo'];
-               $stmt = $pdo->prepare("UPDATE photos SET isActive = ?, `order` = ? WHERE id = ?");
-               $stmt->execute([$p['isActive'] ? 1 : 0, $p['order'], $p['id']]);
+               $rotation = (int)($p['rotation'] ?? 0);
+               $isMuted = isset($p['isMuted']) && $p['isMuted'] ? 1 : 0;
+               $stmt = $pdo->prepare("UPDATE photos SET isActive = ?, `order` = ?, rotation = ?, isMuted = ? WHERE id = ?");
+               $stmt->execute([$p['isActive'] ? 1 : 0, $p['order'], $rotation, $isMuted, $p['id']]);
+               echo json_encode(['success' => true]);
+            }
+            elseif ($input['action'] === 'rotate') {
+               $id = $input['id'];
+               $rotation = (int)($input['rotation'] ?? 0);
+               $stmt = $pdo->prepare("UPDATE photos SET rotation = ? WHERE id = ?");
+               $stmt->execute([$rotation, $id]);
+               echo json_encode(['success' => true]);
+            }
+            elseif ($input['action'] === 'mute') {
+               $id = $input['id'];
+               $isMuted = isset($input['isMuted']) && $input['isMuted'] ? 1 : 0;
+               $stmt = $pdo->prepare("UPDATE photos SET isMuted = ? WHERE id = ?");
+               $stmt->execute([$isMuted, $id]);
                echo json_encode(['success' => true]);
             }
             elseif ($input['action'] === 'delete') {

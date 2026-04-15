@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS photos (
     size INT NOT NULL,
     name VARCHAR(255),
     display_id VARCHAR(50) DEFAULT 'default',
-    type VARCHAR(10) DEFAULT 'image'
+    type VARCHAR(10) DEFAULT 'image',
+    rotation SMALLINT DEFAULT 0,
+    isMuted TINYINT(1) DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS audio_tracks (

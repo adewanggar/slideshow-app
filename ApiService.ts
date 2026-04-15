@@ -77,6 +77,20 @@ export const ApiService = {
       body: JSON.stringify({ action: 'update', photo })
     });
   },
+  rotatePhoto: async (id: string, rotation: 0 | 90 | 180 | 270) => {
+    await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'rotate', id, rotation })
+    });
+  },
+  mutePhoto: async (id: string, isMuted: boolean) => {
+    await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'mute', id, isMuted })
+    });
+  },
   saveOrder: async (photos: Photo[]) => {
     const orderData = photos.map(p => ({ id: p.id, order: p.order }));
     await fetch(API_URL, {

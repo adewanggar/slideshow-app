@@ -7,7 +7,9 @@ export interface Photo {
   size: number;
   name: string;
   displayId?: string;
-  type?: 'image' | 'video'; // 'image' by default for backwards compatibility
+  type?: 'image' | 'video';
+  rotation?: 0 | 90 | 180 | 270;
+  isMuted?: boolean; // per-video mute (only relevant for type='video')
 }
 
 export interface AudioTrack {
